@@ -75,25 +75,46 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
 
-  dependency-chain-first:
-    name: Dependency chain first
+  demo-prepare:
+    name: Prepare demo
     runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.metadata.outputs.revision }}
+      event: ${{ steps.metadata.outputs.event }}
     steps:
-      - name: Complete first dependency
-        run: echo "First dependency completed"
+      - name: Record workflow metadata
+        id: metadata
+        run: |
+          printf 'revision=%s\nevent=%s\n' "$GITHUB_SHA" "$GITHUB_EVENT_NAME" >> "$GITHUB_OUTPUT"
 
-  dependency-chain-middle:
-    name: Dependency chain middle (10 second delay)
-    needs: dependency-chain-first
+  demo-validate-revision:
+    name: Validate revision
+    needs: demo-prepare
     runs-on: ubuntu-latest
     steps:
-      - name: Hold the chain for ten seconds
-        run: sleep 10
+      - name: Check the GitHub commit SHA
+        env:
+          REVISION: ${{ needs.demo-prepare.outputs.revision }}
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          echo "Validated revision $REVISION"
 
-  dependency-chain-last:
-    name: Dependency chain last
-    needs: dependency-chain-middle
+  demo-validate-event:
+    name: Validate event
+    needs: demo-prepare
     runs-on: ubuntu-latest
     steps:
-      - name: Confirm the dependency completed
-        run: echo "Last job started after the middle dependency completed"
+      - name: Check the GitHub trigger
+        env:
+          EVENT: ${{ needs.demo-prepare.outputs.event }}
+        run: |
+          test "$EVENT" = pull_request || test "$EVENT" = workflow_dispatch
+          echo "Validated event $EVENT"
+
+  demo-summarize:
+    name: Summarize checks
+    needs: [demo-validate-revision, demo-validate-event]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the check summary
+        run: echo 'Revision and trigger checks passed.' | tee -a "$GITHUB_STEP_SUMMARY"
