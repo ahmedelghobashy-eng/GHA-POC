@@ -1,64 +1,110 @@
 name: TeamCity mirror POC
 
 on:
-  pull_request:
   workflow_dispatch:
+  pull_request:
 
 jobs:
+  successful-job:
+    name: Successful job
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print useful log lines
+        run: |
+          echo "POC log: starting successful job"
+          echo "POC revision: ${GITHUB_SHA}"
+          echo "POC log: preparing test data"
+          echo "POC log: successful job finished"
+      - name: Passing test
+        run: |
+          echo "POC test: passing test started"
+          test "TeamCity" = "TeamCity"
+          echo "POC test: passing test passed"
+      - name: Create artifact
+        run: |
+          mkdir -p output
+          echo "Artifact from GitHub Actions" > output/result.txt
+          echo "Revision: ${GITHUB_SHA}" >> output/result.txt
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: poc-artifact
+          path: output/result.txt
+
+  test-job:
+    name: Test job
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Install pytest
+        run: python -m pip install pytest
+      - name: Run tests and write JUnit XML
+        run: |
+          mkdir -p test-results
+          echo "Test job" > test-results/teamcity-job-name.txt
+          cat > test_poc.py <<'PY'
+          def test_login_configuration_has_a_project_name():
+              project_name = "TeamCity"
+              assert project_name == "TeamCity"
+
+          def test_logout_configuration_is_enabled():
+              logout_enabled = True
+              assert logout_enabled
+          PY
+          python -m pytest -q test_poc.py --junitxml=test-results/junit.xml
+      - name: Upload JUnit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/*
+          if-no-files-found: warn
+          retention-days: 1
+
   demo-prepare:
     name: Prepare demo
     runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.metadata.outputs.revision }}
+      event: ${{ steps.metadata.outputs.event }}
     steps:
-      - run: echo "Preparing run $GITHUB_RUN_ID at $GITHUB_SHA"
+      - name: Record workflow metadata
+        id: metadata
+        run: |
+          printf 'revision=%s\nevent=%s\n' "$GITHUB_SHA" "$GITHUB_EVENT_NAME" >> "$GITHUB_OUTPUT"
 
   demo-validate-revision:
     name: Validate revision
     needs: demo-prepare
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
-          echo "Validated revision $GITHUB_SHA"
+      - name: Check the GitHub commit SHA
+        env:
+          REVISION: ${{ needs.demo-prepare.outputs.revision }}
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          echo "Validated revision $REVISION"
 
-  test-job:
-    name: Test job
+  demo-validate-event:
+    name: Validate event
     needs: demo-prepare
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
-      - run: |
-          python -m pip install pytest
-          cat > test_poc.py <<'PY'
-          import os
-
-          def test_supported_event():
-              assert os.environ["GITHUB_EVENT_NAME"] in {"pull_request", "workflow_dispatch"}
-
-          def test_repository_has_owner_and_name():
-              owner, name = os.environ["GITHUB_REPOSITORY"].split("/")
-              assert owner and name
-          PY
-          echo 'Test job' > teamcity-job-name.txt
-          python -m pytest -q --junitxml=junit.xml
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: test-results
-          path: |
-            junit.xml
-            teamcity-job-name.txt
-          retention-days: 1
+      - name: Check the GitHub trigger
+        env:
+          EVENT: ${{ needs.demo-prepare.outputs.event }}
+        run: |
+          test "$EVENT" = pull_request || test "$EVENT" = workflow_dispatch
+          echo "Validated event $EVENT"
 
   demo-summarize:
     name: Summarize checks
-    needs: [demo-validate-revision, test-job]
+    needs: [demo-validate-revision, demo-validate-event]
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          printf 'Run: %s\nRevision: %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" | tee result.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: poc-artifact
-          path: result.txt
+      - name: Publish the check summary
+        run: echo 'Revision and trigger checks passed.' | tee -a "$GITHUB_STEP_SUMMARY"
