@@ -83,12 +83,12 @@ jobs:
         run: echo "First dependency completed"
 
   dependency-chain-middle:
-    name: Dependency chain middle (60 second delay)
+    name: Dependency chain middle (10 second delay)
     needs: dependency-chain-first
     runs-on: ubuntu-latest
     steps:
-      - name: Hold the chain for one minute
-        run: sleep 60
+      - name: Hold the chain for ten seconds
+        run: sleep 10
 
   dependency-chain-last:
     name: Dependency chain last
