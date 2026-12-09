@@ -31,16 +31,6 @@ jobs:
           name: poc-artifact
           path: output/result.txt
 
-  failing-job:
-    name: Failing job
-    runs-on: ubuntu-latest
-    steps:
-      - name: Print failure log lines
-        run: |
-          echo "POC log: failing job started"
-          echo "POC log: this job is intentionally failing"
-          exit 1
-
   test-job:
     name: Test job
     if: always()
