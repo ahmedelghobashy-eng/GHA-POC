@@ -2,7 +2,10 @@ name: TeamCity mirror POC
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 jobs:
   successful-job:
@@ -98,8 +101,10 @@ jobs:
         env:
           EVENT: ${{ needs.demo-prepare.outputs.event }}
         run: |
-          test "$EVENT" = pull_request || test "$EVENT" = workflow_dispatch
-          echo "Validated event $EVENT"
+          case "$EVENT" in
+            pull_request|workflow_dispatch|push) echo "Validated event $EVENT" ;;
+            *) echo "Unexpected event $EVENT" >&2; exit 1 ;;
+          esac
 
   demo-summarize:
     name: Summarize checks
