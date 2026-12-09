@@ -9,7 +9,8 @@ on:
 
 jobs:
   successful-job:
-    name: Successful job
+    name: Publish demo artifact
+    needs: demo-summarize
     runs-on: ubuntu-latest
     steps:
       - name: Print useful log lines
@@ -36,6 +37,7 @@ jobs:
 
   test-job:
     name: Test job
+    needs: demo-prepare
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -108,7 +110,7 @@ jobs:
 
   demo-summarize:
     name: Summarize checks
-    needs: [demo-validate-revision, demo-validate-event]
+    needs: [demo-validate-revision, demo-validate-event, test-job]
     runs-on: ubuntu-latest
     steps:
       - name: Publish the check summary
