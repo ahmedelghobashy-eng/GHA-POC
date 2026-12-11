@@ -1,1 +1,2 @@
 VCS validation commit B: the earlier run must retain commit A while this run uses commit B.
+Pull request validation for TeamCity bridge snapshot-20261202134705.
