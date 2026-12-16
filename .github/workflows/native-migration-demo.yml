@@ -1,0 +1,36 @@
+name: Native migration demo
+
+on:
+  workflow_dispatch:
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare the build
+        run: echo "Preparation complete"
+
+  build:
+    runs-on: ubuntu-latest
+    needs: prepare
+    steps:
+      - name: Simulate a build
+        shell: bash
+        run: |
+          echo "Build started"
+          sleep 2
+          echo "Build complete"
+
+  lint:
+    runs-on: ubuntu-latest
+    needs: prepare
+    steps:
+      - name: Simulate lint
+        run: echo "Lint complete"
+
+  verify:
+    runs-on: ubuntu-latest
+    needs: [build, lint]
+    steps:
+      - name: Verify both prerequisites
+        run: echo "Build and lint complete"
